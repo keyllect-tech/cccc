@@ -39,5 +39,9 @@ Production-ready Django REST API for the Luxury Seoul Jewelry e-commerce store.
     - `DEBUG`: `0`.
     - `DATABASE_URL`: Your PostgreSQL URL.
     - `ALLOWED_HOSTS`: `your-app-name.koyeb.app`.
+    - `MEDIA_ROOT`: `/var/media`.
     - `ADMIN_USER` & `ADMIN_PASSWORD`: (Optional) To create superuser on first run.
-3.  Deploy.
+3.  Attach a Koyeb persistent volume to the backend service and set its mount path to `/var/media`.
+4.  Deploy the backend, then upload product and category images again in Django admin if their URLs currently return `404`.
+
+Uploaded images are stored on the backend's filesystem, not in the database. Without a persistent volume mounted at `MEDIA_ROOT`, a new deployment can remove the files while leaving their database records in place. The frontend on Cloudflare Pages should use `VITE_API_URL=https://<your-koyeb-service-domain>/api`; image URLs returned by the API are served directly from that backend.

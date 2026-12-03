@@ -154,15 +154,17 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 # Media files storage
 MEDIA_URL = '/media/'
-# Detect persistent Koyeb volume mount path
 if os.path.exists('/app/backend/media'):
-    MEDIA_ROOT = '/app/backend/media'
+    default_media_root = '/app/backend/media'
 elif os.path.exists('/var/media'):
-    MEDIA_ROOT = '/var/media'
+    default_media_root = '/var/media'
 elif os.path.exists('/app/media'):
-    MEDIA_ROOT = '/app/media'
+    default_media_root = '/app/media'
 else:
-    MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+    default_media_root = os.path.join(BASE_DIR, 'media')
+
+MEDIA_ROOT = env('MEDIA_ROOT', default=default_media_root)
+os.makedirs(MEDIA_ROOT, exist_ok=True)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
