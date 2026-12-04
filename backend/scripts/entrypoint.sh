@@ -12,26 +12,26 @@ python manage.py migrate --noinput
 echo "Collecting static files..."
 python manage.py collectstatic --noinput
 
-# Create or update superuser
-ADMIN_USER="${ADMIN_USER:-admin}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-adminpassword123}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@anori.uz}"
-
-echo "Ensuring superuser '$ADMIN_USER' exists..."
-python manage.py shell <<EOF
+# Create a superuser only when explicitly configured; never reset an existing account.
+if [ -n "${ADMIN_USER:-}" ] && [ -n "${ADMIN_PASSWORD:-}" ]; then
+    echo "Checking configured Django administrator..."
+    python manage.py shell <<'PY'
+import os
 from django.contrib.auth import get_user_model
+
 User = get_user_model()
-if not User.objects.filter(username="$ADMIN_USER").exists():
-    User.objects.create_superuser("$ADMIN_USER", "$ADMIN_EMAIL", "$ADMIN_PASSWORD")
-    print("Superuser created successfully!")
+username = os.environ["ADMIN_USER"]
+if User.objects.filter(username=username).exists():
+    print("Administrator already exists; credentials and permissions left unchanged.")
 else:
-    u = User.objects.get(username="$ADMIN_USER")
-    u.set_password("$ADMIN_PASSWORD")
-    u.is_superuser = True
-    u.is_staff = True
-    u.save()
-    print("Superuser password updated successfully!")
-EOF
+    User.objects.create_superuser(
+        username,
+        os.environ.get("ADMIN_EMAIL", ""),
+        os.environ["ADMIN_PASSWORD"],
+    )
+    print("Configured administrator created.")
+PY
+fi
 
 echo "Starting server on port ${PORT:-8000}..."
 exec gunicorn core.wsgi:application --bind 0.0.0.0:${PORT:-8000}

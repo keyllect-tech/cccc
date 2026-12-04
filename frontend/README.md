@@ -1,11 +1,20 @@
+# Anori storefront
 
-  # Jewelry Store UI/UX Design
+React/Vite storefront. Categories and product data are loaded from the Django API; this frontend does not contain a demo catalog or seed products.
 
-  This is a code bundle for Jewelry Store UI/UX Design. The original project is available at https://www.figma.com/design/tyfWOzEYuCrYDfZdLVwhYc/Jewelry-Store-UI-UX-Design.
+## Local development
 
-  ## Running the code
+From `frontend`, install dependencies with `npm ci`, set `VITE_API_URL` to the backend API root (for example `http://localhost:8000/api`), then run `npm run dev`.
 
-  Run `npm i` to install the dependencies.
+## Cloudflare Pages
 
-  Run `npm run dev` to start the development server.
-  
+Configure the Pages project with:
+
+- Root directory: `frontend`
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Environment variable `VITE_API_URL`: `https://<backend-host>/api`
+
+Set `VITE_API_URL` in the Production environment and in Preview if preview deployments should use the API. Vite embeds this value during compilation, so save the variable and start a new deployment after changing it. Production builds fail if the variable is missing rather than silently targeting localhost.
+
+The origin used by the deployed Pages site must also be listed in the backend's `CORS_ALLOWED_ORIGINS`.

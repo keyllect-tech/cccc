@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import { SlidersHorizontal, Loader2 } from 'lucide-react';
 import { Product } from '../data/products';
@@ -19,10 +19,24 @@ export function Catalog() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(categoryParam);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000000]); // Increased for UZS
   const [showFilters, setShowFilters] = useState(false);
+  const [productCount, setProductCount] = useState(0);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     setSelectedCategory(categoryParam);
+    setPage(1);
   }, [categoryParam]);
+
+  const selectCategory = (category: string | null) => {
+    setSelectedCategory(category);
+    setPage(1);
+  };
+
+  const selectPriceRange = (range: [number, number]) => {
+    setPriceRange(range);
+    setPage(1);
+  };
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -44,9 +58,13 @@ export function Catalog() {
     const fetchProducts = async () => {
       try {
         setLoading(true);
-        const response = await api.get('catalog/products/');
-        // Mapping Django model to Frontend interface if needed
-        if (response.data && response.data.results) {
+        setError(null);
+        const params: Record<string, string | number> = { page };
+        if (selectedCategory) params.category = selectedCategory;
+        if (priceRange[0] > 0) params.min_price = priceRange[0];
+        if (priceRange[1] < 10000000) params.max_price = priceRange[1];
+        const response = await api.get('catalog/products/', { params });
+        if (response.data && Array.isArray(response.data.results)) {
           const mappedProducts = response.data.results.map((p: any) => ({
             id: p.id.toString(),
             name: p.name,
@@ -59,11 +77,16 @@ export function Catalog() {
             featured: p.is_new
           }));
           setProducts(mappedProducts);
+          setProductCount(response.data.count || 0);
+          setHasNextPage(Boolean(response.data.next));
         } else {
-          setProducts([]);
+          throw new Error('The products endpoint returned an unexpected response.');
         }
       } catch (err) {
         console.error('Failed to fetch products:', err);
+        setProducts([]);
+        setProductCount(0);
+        setHasNextPage(false);
         setError(language === 'uz' ? "Mahsulotlarni yuklashda xatolik yuz berdi." : "Не удалось загрузить товары. Пожалуйста, попробуйте позже.");
       } finally {
         setLoading(false);
@@ -71,15 +94,9 @@ export function Catalog() {
     };
 
     fetchProducts();
-  }, [language]);
+  }, [language, page, priceRange, selectedCategory]);
 
-  const filteredProducts = useMemo(() => {
-    return products.filter(product => {
-      const categoryMatch = !selectedCategory || product.category === selectedCategory || product.category === selectedCategory.toLowerCase();
-      const priceMatch = product.price >= priceRange[0] && product.price <= priceRange[1];
-      return categoryMatch && priceMatch;
-    });
-  }, [products, selectedCategory, priceRange]);
+  const filteredProducts = products;
 
   const activeCategoryObj = categories.find(c => c.slug === selectedCategory);
   const currentCategoryTitle = activeCategoryObj 
@@ -122,7 +139,7 @@ export function Catalog() {
                     type="radio"
                     name="category"
                     checked={!selectedCategory}
-                    onChange={() => setSelectedCategory(null)}
+                    onChange={() => selectCategory(null)}
                     className="w-4 h-4 text-[#C8102E] border-gray-300 focus:ring-[#C8102E]"
                   />
                   <span className="text-sm text-gray-700">
@@ -135,7 +152,7 @@ export function Catalog() {
                       type="radio"
                       name="category"
                       checked={selectedCategory === cat.slug}
-                      onChange={() => setSelectedCategory(cat.slug)}
+                      onChange={() => selectCategory(cat.slug)}
                       className="w-4 h-4 text-[#C8102E] border-gray-300 focus:ring-[#C8102E]"
                     />
                     <span className="text-sm text-gray-700">
@@ -157,7 +174,7 @@ export function Catalog() {
                     type="radio"
                     name="price"
                     checked={priceRange[0] === 0 && priceRange[1] === 10000000}
-                    onChange={() => setPriceRange([0, 10000000])}
+                    onChange={() => selectPriceRange([0, 10000000])}
                     className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                   />
                   <span className="text-sm text-gray-700">
@@ -169,7 +186,7 @@ export function Catalog() {
                     type="radio"
                     name="price"
                     checked={priceRange[0] === 105000 && priceRange[1] === 300000}
-                    onChange={() => setPriceRange([105000, 300000])}
+                    onChange={() => selectPriceRange([105000, 300000])}
                     className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                   />
                   <span className="text-sm text-gray-700">
@@ -181,7 +198,7 @@ export function Catalog() {
                     type="radio"
                     name="price"
                     checked={priceRange[0] === 300000 && priceRange[1] === 700000}
-                    onChange={() => setPriceRange([300000, 700000])}
+                    onChange={() => selectPriceRange([300000, 700000])}
                     className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                   />
                   <span className="text-sm text-gray-700">
@@ -193,7 +210,7 @@ export function Catalog() {
                     type="radio"
                     name="price"
                     checked={priceRange[0] === 700000 && priceRange[1] === 10000000}
-                    onChange={() => setPriceRange([700000, 10000000])}
+                    onChange={() => selectPriceRange([700000, 10000000])}
                     className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                   />
                   <span className="text-sm text-gray-700">
@@ -227,7 +244,7 @@ export function Catalog() {
                       type="radio"
                       name="category-mobile"
                       checked={!selectedCategory}
-                      onChange={() => setSelectedCategory(null)}
+                      onChange={() => selectCategory(null)}
                       className="w-4 h-4 text-[#C8102E] border-gray-300 focus:ring-[#C8102E]"
                     />
                     <span className="text-sm text-gray-700">
@@ -240,7 +257,7 @@ export function Catalog() {
                         type="radio"
                         name="category-mobile"
                         checked={selectedCategory === cat.slug}
-                        onChange={() => setSelectedCategory(cat.slug)}
+                        onChange={() => selectCategory(cat.slug)}
                         className="w-4 h-4 text-[#C8102E] border-gray-300 focus:ring-[#C8102E]"
                       />
                       <span className="text-sm text-gray-700">
@@ -261,7 +278,7 @@ export function Catalog() {
                       type="radio"
                       name="price-mobile"
                       checked={priceRange[0] === 0 && priceRange[1] === 10000000}
-                      onChange={() => setPriceRange([0, 10000000])}
+                      onChange={() => selectPriceRange([0, 10000000])}
                       className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                     />
                     <span className="text-sm text-gray-700">
@@ -273,7 +290,7 @@ export function Catalog() {
                       type="radio"
                       name="price-mobile"
                       checked={priceRange[0] === 0 && priceRange[1] === 250000}
-                      onChange={() => setPriceRange([0, 250000])}
+                      onChange={() => selectPriceRange([0, 250000])}
                       className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                     />
                     <span className="text-sm text-gray-700">
@@ -285,7 +302,7 @@ export function Catalog() {
                       type="radio"
                       name="price-mobile"
                       checked={priceRange[0] === 250000 && priceRange[1] === 500000}
-                      onChange={() => setPriceRange([250000, 500000])}
+                      onChange={() => selectPriceRange([250000, 500000])}
                       className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                     />
                     <span className="text-sm text-gray-700">
@@ -297,7 +314,7 @@ export function Catalog() {
                       type="radio"
                       name="price-mobile"
                       checked={priceRange[0] === 500000 && priceRange[1] === 10000000}
-                      onChange={() => setPriceRange([500000, 10000000])}
+                      onChange={() => selectPriceRange([500000, 10000000])}
                       className="w-4 h-4 text-yellow-700 border-gray-300 focus:ring-yellow-700"
                     />
                     <span className="text-sm text-gray-700">
@@ -315,7 +332,7 @@ export function Catalog() {
           <div className="mb-6 flex items-center justify-between">
             <p className="text-xs sm:text-sm text-gray-600">
               {language === 'uz' ? 'Topilgan taqinchoqlar: ' : 'Найдено украшений: '}
-              <span className="font-semibold text-gray-900">{filteredProducts.length}</span>
+              <span className="font-semibold text-gray-900">{productCount}</span>
             </p>
           </div>
 
@@ -342,7 +359,32 @@ export function Catalog() {
             </div>
           ) : (
             <div className="text-center py-16">
-              <p className="text-gray-600">Украшения не найдены</p>
+              <p className="text-gray-600">
+                {language === 'uz' ? 'Hozircha mahsulotlar yo‘q.' : 'В этой категории пока нет товаров.'}
+              </p>
+            </div>
+          )}
+
+          {!loading && !error && (page > 1 || hasNextPage) && (
+            <div className="mt-8 flex justify-center gap-3">
+              {page > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setPage(currentPage => currentPage - 1)}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm hover:border-gray-500"
+                >
+                  {language === 'uz' ? 'Oldingi' : 'Назад'}
+                </button>
+              )}
+              {hasNextPage && (
+                <button
+                  type="button"
+                  onClick={() => setPage(currentPage => currentPage + 1)}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm hover:border-gray-500"
+                >
+                  {language === 'uz' ? 'Keyingi' : 'Далее'}
+                </button>
+              )}
             </div>
           )}
         </div>

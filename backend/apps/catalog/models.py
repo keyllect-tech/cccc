@@ -19,6 +19,11 @@ class Category(models.Model):
             self.slug = slugify(self.name)
         super().save(*args, **kwargs)
 
+    def clean(self):
+        super().clean()
+        if self.image and self.image_url:
+            raise ValidationError({'image_url': 'Use either an uploaded image or an image URL, not both.'})
+
     def __str__(self):
         return self.name
 
@@ -44,6 +49,7 @@ class Product(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def clean(self):
+        super().clean()
         if self.price < 0:
             raise ValidationError("Price cannot be negative")
 
@@ -64,6 +70,11 @@ class ProductImage(models.Model):
 
     class Meta:
         ordering = ['sort_order']
+
+    def clean(self):
+        super().clean()
+        if self.image and self.image_url:
+            raise ValidationError({'image_url': 'Use either an uploaded image or an image URL, not both.'})
 
 class ProductSize(models.Model):
     product = models.ForeignKey(Product, related_name='sizes', on_delete=models.CASCADE)

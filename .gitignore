@@ -1,5 +1,6 @@
 # Dependency directories
 node_modules/
+.venv/
 jspm_packages/
 venv/
 env/

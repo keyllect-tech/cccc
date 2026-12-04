@@ -7,6 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
 import { TelegramButton } from '../components/TelegramButton';
 import { SEO } from '../components/SEO';
+import { ImageWithFallback } from '../components/figma/ImageWithFallback';
 
 export function ProductDetail() {
   const { id } = useParams();
@@ -26,14 +27,19 @@ export function ProductDetail() {
         setLoading(true);
         const response = await api.get(`catalog/products/${id}/`);
         const p = response.data;
+        const images = Array.isArray(p.images)
+          ? p.images
+              .map((image: { image_url?: string | null }) => image.image_url)
+              .filter((image: string | null | undefined): image is string => Boolean(image))
+          : [];
         const mappedProduct: Product = {
           id: p.id.toString(),
           name: p.name,
           name_uz: p.name_uz,
           price: parseFloat(p.price),
-          category: (p.category_name || '').toLowerCase(),
-          image: p.images && p.images[0] ? p.images[0].image_url : '',
-          images: p.images ? p.images.map((img: any) => img.image_url) : [],
+          category: p.category_slug || '',
+          image: images[0] || '',
+          images,
           description: p.description,
           description_uz: p.description_uz,
           characteristics: p.characteristics || {},
@@ -129,11 +135,15 @@ export function ProductDetail() {
         {/* Image Gallery */}
         <div>
           <div className="aspect-square bg-gray-50 rounded-xl overflow-hidden mb-4 border border-gray-100 shadow-sm">
-            <img
-              src={product.images[selectedImage] || product.image}
-              alt={product.name}
-              className="w-full h-full object-cover"
-            />
+            {product.images[selectedImage] || product.image ? (
+              <ImageWithFallback
+                src={product.images[selectedImage] || product.image}
+                alt={product.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full bg-gray-100" aria-label={product.name} />
+            )}
           </div>
 
           {product.images.length > 1 && (
@@ -145,7 +155,7 @@ export function ProductDetail() {
                   className={`aspect-square bg-gray-50 rounded-lg overflow-hidden border-2 transition-all min-h-[44px] ${selectedImage === index ? 'border-[#C8102E]' : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                 >
-                  <img
+                  <ImageWithFallback
                     src={image}
                     alt={`${product.name} ${index + 1}`}
                     className="w-full h-full object-cover"
@@ -325,36 +335,42 @@ export function ProductDetail() {
       </div>
 
       {/* Related Products */}
-      <div className="mt-16 sm:mt-24">
-        <h2 className="text-xl sm:text-3xl tracking-tight mb-8">
-          {language === 'uz' ? "Sizga yoqishi mumkin" : "Вам может понравиться"}
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-          {relatedProducts
-            .slice(0, 4)
-            .map(relatedProduct => (
-              <Link
-                key={relatedProduct.id}
-                to={`/product/${relatedProduct.id}`}
-                className="group block bg-white rounded-xl border border-gray-100 p-2 sm:p-3"
-              >
-                <div className="relative aspect-square overflow-hidden bg-gray-50 rounded-lg mb-3">
-                  <img
-                    src={relatedProduct.image}
-                    alt={language === 'uz' ? (relatedProduct.name_uz || relatedProduct.name) : relatedProduct.name}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <h3 className="text-xs sm:text-sm font-medium text-gray-900 group-hover:text-[#C8102E] transition-colors line-clamp-2 min-h-[2.5rem]">
-                  {language === 'uz' ? (relatedProduct.name_uz || relatedProduct.name) : relatedProduct.name}
-                </h3>
-                <p className="text-sm font-bold text-gray-900 mt-1">
-                  {relatedProduct.price.toLocaleString('ru-RU')} {language === 'uz' ? "so'm" : "сум"}
-                </p>
-              </Link>
-            ))}
+      {relatedProducts.length > 0 && (
+        <div className="mt-16 sm:mt-24">
+          <h2 className="text-xl sm:text-3xl tracking-tight mb-8">
+            {language === 'uz' ? "Sizga yoqishi mumkin" : "Вам может понравиться"}
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+            {relatedProducts
+              .slice(0, 4)
+              .map(relatedProduct => (
+                <Link
+                  key={relatedProduct.id}
+                  to={`/product/${relatedProduct.id}`}
+                  className="group block bg-white rounded-xl border border-gray-100 p-2 sm:p-3"
+                >
+                  <div className="relative aspect-square overflow-hidden bg-gray-50 rounded-lg mb-3">
+                    {relatedProduct.image ? (
+                      <ImageWithFallback
+                        src={relatedProduct.image}
+                        alt={language === 'uz' ? (relatedProduct.name_uz || relatedProduct.name) : relatedProduct.name}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gray-100" aria-label={relatedProduct.name} />
+                    )}
+                  </div>
+                  <h3 className="text-xs sm:text-sm font-medium text-gray-900 group-hover:text-[#C8102E] transition-colors line-clamp-2 min-h-[2.5rem]">
+                    {language === 'uz' ? (relatedProduct.name_uz || relatedProduct.name) : relatedProduct.name}
+                  </h3>
+                  <p className="text-sm font-bold text-gray-900 mt-1">
+                    {relatedProduct.price.toLocaleString('ru-RU')} {language === 'uz' ? "so'm" : "сум"}
+                  </p>
+                </Link>
+              ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

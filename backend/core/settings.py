@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import timedelta
 import environ
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -14,25 +15,19 @@ env = environ.Env(
 # Read .env file
 environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env('SECRET_KEY', default='django-insecure-default-key-for-build')
-if not SECRET_KEY:
-    SECRET_KEY = 'django-insecure-fallback-key'
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=False)
+SECRET_KEY = env('SECRET_KEY', default='')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set SECRET_KEY in the production environment.')
+    SECRET_KEY = 'django-insecure-local-development-key'
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[
-    '*',
-    'localhost',
-    '127.0.0.1',
-    'anori.uz',
-    'www.anori.uz',
-    '.koyeb.app',
-    '*.koyeb.app',
-    'presidential-marylynne-baveehub-f2fad4d9.koyeb.app',
-    'si-bave-hub-31a5dccc.koyeb.app',
-])
+ALLOWED_HOSTS = env.list(
+    'ALLOWED_HOSTS',
+    default=['localhost', '127.0.0.1'] if DEBUG else [],
+)
+if not DEBUG and (not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS):
+    raise ImproperlyConfigured('Set explicit production hostnames in ALLOWED_HOSTS.')
 
 
 # Application definition
@@ -90,11 +85,7 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
-from django.core.exceptions import ImproperlyConfigured
-
-DATABASE_URL = os.getenv("DATABASE_URL")
-if not DATABASE_URL:
-    DATABASE_URL = env("DATABASE_URL", default=None)
+DATABASE_URL = env('DATABASE_URL', default=None)
 
 if DATABASE_URL:
     DATABASES = {
@@ -104,13 +95,17 @@ if DATABASE_URL:
             ssl_require=False if "sqlite" in DATABASE_URL else True,
         )
     }
-else:
+elif DEBUG:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+else:
+    raise ImproperlyConfigured('Set DATABASE_URL to the production PostgreSQL service.')
+if not DEBUG and DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
+    raise ImproperlyConfigured('Production must use the configured PostgreSQL service.')
 
 
 # Password validation
@@ -192,33 +187,28 @@ SIMPLE_JWT = {
 }
 
 # CORS configuration
-CORS_ALLOW_ALL_ORIGINS = env.bool('CORS_ALLOW_ALL_ORIGINS', default=True)
+CORS_ALLOW_ALL_ORIGINS = env.bool('CORS_ALLOW_ALL_ORIGINS', default=False)
+if not DEBUG and CORS_ALLOW_ALL_ORIGINS:
+    raise ImproperlyConfigured('CORS_ALLOW_ALL_ORIGINS must be disabled in production.')
 
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
-    "https://anori.uz",
-    "https://www.anori.uz",
-    "https://*.koyeb.app",
-    "http://localhost:5173",
-    "http://localhost:3000",
-])
+CORS_ALLOWED_ORIGINS = env.list(
+    'CORS_ALLOWED_ORIGINS',
+    default=['http://localhost:5173', 'http://localhost:3000'] if DEBUG else [],
+)
+if not DEBUG and not CORS_ALLOWED_ORIGINS:
+    raise ImproperlyConfigured('Set the exact frontend origin(s) in CORS_ALLOWED_ORIGINS.')
+CORS_ALLOW_CREDENTIALS = False
 
-CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https://.*\.pages\.dev$",
-    r"^https://.*\.koyeb\.app$",
-    r"^http://.*\.koyeb\.app$",
-]
-
-CORS_ALLOW_CREDENTIALS = True
-
-CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[
-    "https://anori.uz",
-    "https://www.anori.uz",
-    "https://*.pages.dev",
-    "https://*.koyeb.app",
-    "http://*.koyeb.app",
-    "https://presidential-marylynne-baveehub-f2fad4d9.koyeb.app",
-    "https://si-bave-hub-31a5dccc.koyeb.app",
-])
+CSRF_TRUSTED_ORIGINS = env.list(
+    'CSRF_TRUSTED_ORIGINS',
+    default=['http://localhost:8000', 'http://127.0.0.1:8000'] if DEBUG else [],
+)
 
 # Security settings for production
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=not DEBUG)
+SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=31536000 if not DEBUG else 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)

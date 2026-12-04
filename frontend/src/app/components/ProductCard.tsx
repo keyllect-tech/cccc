@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Product } from '../data/products';
 import { TelegramButton } from './TelegramButton';
 import { useLanguage } from '../context/LanguageContext';
+import { ImageWithFallback } from './figma/ImageWithFallback';
 
 interface ProductCardProps {
   product: Product;
@@ -17,12 +18,16 @@ export function ProductCard({ product }: ProductCardProps) {
       <Link to={`/product/${product.id}`} className="block flex-1">
         {/* Fixed Aspect Ratio 1:1 Image Container */}
         <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-gray-50 mb-3">
-          <img
-            src={product.image}
-            alt={title}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
+          {product.image ? (
+            <ImageWithFallback
+              src={product.image}
+              alt={title}
+              loading="lazy"
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full bg-gray-100" aria-label={title} />
+          )}
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors duration-300" />
         </div>
 

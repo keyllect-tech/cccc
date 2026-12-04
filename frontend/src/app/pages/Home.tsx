@@ -7,42 +7,82 @@ import { TelegramButton } from '../components/TelegramButton';
 import { SEO } from '../components/SEO';
 import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
+import { ImageWithFallback } from '../components/figma/ImageWithFallback';
+
+interface Category {
+  id: number;
+  name: string;
+  name_uz: string;
+  slug: string;
+  image_url?: string | null;
+}
 
 export function Home() {
   const { t, language } = useLanguage();
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [productsError, setProductsError] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
-      try {
-        setLoading(true);
-        // Fetch featured products (is_new = true)
-        const productsRes = await api.get('catalog/products/', { params: { is_new: true } });
-        const mappedProducts = productsRes.data.results.map((p: any) => ({
-          id: p.id.toString(),
-          name: p.name,
-          name_uz: p.name_uz,
-          price: parseFloat(p.price),
-          category: (p.category_slug || '').toLowerCase(),
-          image: p.image || '',
-          images: p.image ? [p.image] : [],
-          description: '',
-          featured: p.is_new
-        }));
-        setFeaturedProducts(mappedProducts.slice(0, 3));
+      setLoading(true);
+      setProductsError(false);
+      const [productsResponse, categoriesResponse] = await Promise.allSettled([
+        api.get('catalog/products/', { params: { is_new: true } }),
+        api.get('catalog/categories/'),
+      ]);
 
-        // Fetch categories
-        const categoriesRes = await api.get('catalog/categories/');
-        setCategories(categoriesRes.data.results);
-      } catch (err) {
-        console.error('Failed to fetch home data:', err);
-      } finally {
-        setLoading(false);
+      if (!active) return;
+
+      if (productsResponse.status === 'fulfilled') {
+        const results = productsResponse.value.data?.results;
+        if (Array.isArray(results)) {
+          const mappedProducts = results.map((p: any) => ({
+            id: p.id.toString(),
+            name: p.name,
+            name_uz: p.name_uz,
+            price: parseFloat(p.price),
+            category: (p.category_slug || '').toLowerCase(),
+            image: p.image || '',
+            images: p.image ? [p.image] : [],
+            description: '',
+            featured: p.is_new
+          }));
+          setFeaturedProducts(mappedProducts.slice(0, 3));
+        } else {
+          console.error('The products endpoint returned an unexpected response.');
+          setFeaturedProducts([]);
+          setProductsError(true);
+        }
+      } else {
+        console.error('Failed to fetch featured products:', productsResponse.reason);
+        setFeaturedProducts([]);
+        setProductsError(true);
       }
+
+      if (categoriesResponse.status === 'fulfilled') {
+        const responseData = categoriesResponse.value.data;
+        const results = Array.isArray(responseData) ? responseData : responseData?.results;
+        if (Array.isArray(results)) {
+          setCategories(results);
+        } else {
+          console.error('The categories endpoint returned an unexpected response.');
+          setCategories([]);
+        }
+      } else {
+        console.error('Failed to fetch categories:', categoriesResponse.reason);
+        setCategories([]);
+      }
+
+      setLoading(false);
     };
     fetchData();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -91,6 +131,14 @@ export function Home() {
           <div className="flex justify-center items-center py-20">
             <Loader2 className="w-8 h-8 animate-spin text-[#C8102E]" />
           </div>
+        ) : productsError ? (
+          <p className="text-center text-gray-600">
+            {language === 'uz' ? 'Mahsulotlarni yuklab bo‘lmadi.' : 'Не удалось загрузить товары.'}
+          </p>
+        ) : featuredProducts.length === 0 ? (
+          <p className="text-center text-gray-600">
+            {language === 'uz' ? 'Hozircha yangi mahsulotlar yo‘q.' : 'Пока нет новых товаров.'}
+          </p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
             {featuredProducts.map(product => (
@@ -130,7 +178,7 @@ export function Home() {
                     className="group relative h-80 sm:h-96 rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-shadow duration-300 bg-gradient-to-br from-gray-800 to-gray-900"
                   >
                     {imgSrc && (
-                      <img
+                      <ImageWithFallback
                         src={imgSrc}
                         alt={cat.name}
                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
